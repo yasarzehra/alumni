@@ -259,15 +259,19 @@ class View:
 
         name_parts = u_name.split()
         initials = "".join([p[0].upper() for p in name_parts[:2] if p]) if name_parts else "İÜ"
+        u_avatar = str(user.get('avatar_url') or '').strip()
+        avatar_html = (
+            f'<img src="{html.escape(u_avatar)}" alt="{u_name}" style="width: 80px; height: 80px; border-radius: 20px; object-fit: cover; border: 2px solid #d4af37; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);">'
+            if u_avatar else
+            f'<div style="width: 80px; height: 80px; border-radius: 20px; background: linear-gradient(135deg, var(--iu-burgundy), #4c0519); border: 2px solid #d4af37; display: flex; align-items: center; justify-content: center; font-family: \'Cinzel\', serif; font-size: 1.8rem; font-weight: 800; color: #ffffff; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);">{initials}</div>'
+        )
 
         content = f"""
         <div class="card" style="max-width: 760px; margin: 0 auto; position: relative;">
             
             <!-- Profil Üst Başlığı -->
             <div style="display: flex; align-items: center; gap: 22px; margin-bottom: 28px; padding-bottom: 24px; border-bottom: 1px solid var(--dark-border); flex-wrap: wrap;">
-                <div style="width: 80px; height: 80px; border-radius: 20px; background: linear-gradient(135deg, var(--iu-burgundy), #4c0519); border: 2px solid #d4af37; display: flex; align-items: center; justify-content: center; font-family: 'Cinzel', serif; font-size: 1.8rem; font-weight: 800; color: #ffffff; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);">
-                    {initials}
-                </div>
+                {avatar_html}
                 <div style="flex: 1;">
                     <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                         <h2 style="font-family: 'Cinzel', serif; font-size: 1.8rem; color: #ffffff;">{u_name}</h2>
@@ -634,7 +638,10 @@ class View:
                 </div>
 
                 <div class="form-group">
-                    <label class="form-label" for="password">Şifre *</label>
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                        <label class="form-label" for="password" style="margin-bottom: 0;">Şifre *</label>
+                        <a href="/forgot-password" style="font-size: 0.85rem; color: #d4af37; text-decoration: none; font-weight: 600;">🔑 Şifremi Unuttum</a>
+                    </div>
                     <input type="password" id="password" name="password" class="form-control" placeholder="••••••" required>
                 </div>
 
@@ -656,6 +663,125 @@ class View:
             content=content,
             subtitle="İstanbul Üniversitesi Mezun Bilgi & Kariyer Ağı üye girişi.",
             actions='<a href="/register" class="btn btn-ghost">📝 Kayıt Ol</a>',
+            alert_html=alert_html
+        )
+
+    @classmethod
+    def render_forgot_password(cls, error: Optional[str] = None, success: Optional[str] = None, email: str = "") -> str:
+        """
+        Forgot Password View: Allows users to request a password reset email via Mailtrap/SMTP.
+        Route: GET /forgot-password -> AuthController.forgot_password_form()
+        """
+        alert_html = cls._render_alert(success=success, error=error)
+        email_val = html.escape(str(email or ""))
+
+        content = f"""
+        <div class="card" style="max-width: 520px; margin: 24px auto; position: relative;">
+            <div style="margin-bottom: 24px; border-bottom: 1px solid var(--dark-border); padding-bottom: 18px; text-align: center;">
+                <div style="font-size: 2.2rem; margin-bottom: 8px;">🔑</div>
+                <span class="badge badge-gold" style="margin-bottom: 10px;">Hesap Güvenliği</span>
+                <h2 style="font-family: 'Cinzel', serif; font-size: 1.65rem; color: #ffffff;">Şifremi Unuttum</h2>
+                <p style="font-size: 0.92rem; color: var(--text-muted); margin-top: 6px;">
+                    Kayıtlı e-posta adresinizi girin; size tek kullanımlık güvenli bir şifre sıfırlama bağlantısı gönderelim.
+                </p>
+            </div>
+
+            <form action="/forgot-password" method="POST">
+                <div class="form-group">
+                    <label class="form-label" for="email">Kayıtlı E-Posta Adresiniz *</label>
+                    <input type="email" id="email" name="email" class="form-control" value="{email_val}" placeholder="ornek@istanbul.edu.tr" required autofocus>
+                </div>
+
+                <div style="display: flex; flex-direction: column; gap: 12px; margin-top: 24px;">
+                    <button type="submit" class="btn btn-burgundy" style="width: 100%; justify-content: center; font-size: 1rem; padding: 13px;">
+                        📧 Şifre Sıfırlama Bağlantısı Gönder
+                    </button>
+                </div>
+            </form>
+
+            <div style="margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--dark-border); text-align: center; font-size: 0.9rem; color: var(--text-muted);">
+                Şifrenizi hatırladınız mı?
+                <a href="/login" style="color: #d4af37; font-weight: 700; text-decoration: none; margin-left: 4px;">&larr; Giriş Sayfasına Dön</a>
+            </div>
+        </div>
+        """
+
+        return Layout.render(
+            title="Şifremi Unuttum — İÜ Mezun Ağı",
+            active_nav="home",
+            content=content,
+            subtitle="Kayıtlı e-posta adresinize güvenli şifre sıfırlama bağlantısı gönderin.",
+            actions='<a href="/login" class="btn btn-ghost">🔐 Giriş Yap</a>',
+            alert_html=alert_html
+        )
+
+    @classmethod
+    def render_reset_password(cls, token: str = "", error: Optional[str] = None, token_valid: bool = True, email: str = "") -> str:
+        """
+        Reset Password View: Allows users arriving from the email link to set a new password.
+        Route: GET /reset-password?token=... -> AuthController.reset_password_form()
+        """
+        alert_html = cls._render_alert(error=error)
+        safe_token = html.escape(str(token or ""))
+        safe_email = html.escape(str(email or ""))
+
+        if not token_valid:
+            content = """
+            <div class="card" style="max-width: 520px; margin: 24px auto; text-align: center;">
+                <div style="font-size: 2.6rem; margin-bottom: 10px;">⏳</div>
+                <h2 style="font-family: 'Cinzel', serif; font-size: 1.55rem; color: #ffffff; margin-bottom: 10px;">
+                    Bağlantı Geçersiz veya Süresi Dolmuş
+                </h2>
+                <p style="color: var(--text-muted); margin-bottom: 24px;">
+                    Şifre sıfırlama bağlantısı daha önce kullanılmış ya da 30 dakikalık geçerlilik süresi dolmuş olabilir.
+                </p>
+                <a href="/forgot-password" class="btn btn-burgundy" style="padding: 12px 24px;">
+                    🔑 Yeni Sıfırlama Bağlantısı İste
+                </a>
+            </div>
+            """
+        else:
+            email_badge = (
+                f"<div style='margin-top:8px; font-size:0.88rem; color:#fcd34d;' class='mono'>{safe_email}</div>"
+                if safe_email else ""
+            )
+            content = f"""
+            <div class="card" style="max-width: 520px; margin: 24px auto; position: relative;">
+                <div style="margin-bottom: 24px; border-bottom: 1px solid var(--dark-border); padding-bottom: 18px; text-align: center;">
+                    <div style="font-size: 2.2rem; margin-bottom: 8px;">🔐</div>
+                    <span class="badge badge-green" style="margin-bottom: 10px;">Doğrulanmış Sıfırlama Bağlantısı</span>
+                    <h2 style="font-family: 'Cinzel', serif; font-size: 1.65rem; color: #ffffff;">Yeni Şifre Belirleyin</h2>
+                    {email_badge}
+                </div>
+
+                <form action="/reset-password" method="POST">
+                    <input type="hidden" name="token" value="{safe_token}">
+
+                    <div class="form-group">
+                        <label class="form-label" for="password">Yeni Şifre (En az 6 karakter) *</label>
+                        <input type="password" id="password" name="password" class="form-control" minlength="6" placeholder="••••••" required autofocus>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="password_confirm">Yeni Şifre Tekrar *</label>
+                        <input type="password" id="password_confirm" name="password_confirm" class="form-control" minlength="6" placeholder="••••••" required>
+                    </div>
+
+                    <div style="display: flex; flex-direction: column; gap: 12px; margin-top: 24px;">
+                        <button type="submit" class="btn btn-burgundy" style="width: 100%; justify-content: center; font-size: 1rem; padding: 13px;">
+                            ✓ Şifremi Güncelle
+                        </button>
+                    </div>
+                </form>
+            </div>
+            """
+
+        return Layout.render(
+            title="Yeni Şifre Belirle — İÜ Mezun Ağı",
+            active_nav="home",
+            content=content,
+            subtitle="Hesabınız için yeni ve güçlü bir şifre tanımlayın.",
+            actions='<a href="/login" class="btn btn-ghost">🔐 Giriş Yap</a>',
             alert_html=alert_html
         )
 

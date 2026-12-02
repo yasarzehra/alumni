@@ -25,18 +25,22 @@ from controllers.api_announcement_controller import ApiAnnouncementController
 from controllers.api_job_controller import ApiJobController
 from controllers.api_application_controller import ApiApplicationController
 from controllers.auth_controller import AuthController
+from controllers.user_profile_controller import UserProfileController
 
 
 def register_api_routes(router: Router) -> Router:
     """Register all RESTful direct and nested API routes on the provided router."""
 
     # =========================================================================
-    # 0. AUTHENTICATION (/api/register, /api/login, /api/logout, /api/me)
+    # 0. AUTHENTICATION (/api/register, /api/login, /api/logout, /api/me, password reset)
     # =========================================================================
     router.post('/api/register', lambda params, body=None: AuthController.api_register(body or {}))
     router.post('/api/login', lambda params, body=None: AuthController.api_login(body or {}))
     router.post('/api/logout', lambda params, body=None: AuthController.api_logout())
     router.get('/api/me', lambda params, body=None: AuthController.api_me())
+    router.post('/api/forgot-password', lambda params, body=None: AuthController.api_forgot_password(body or {}))
+    router.post('/api/reset-password', lambda params, body=None: AuthController.api_reset_password(body or {}))
+    router.post('/api/profile/avatar', lambda params, body=None: UserProfileController.api_upload_avatar(body or {}))
 
     # =========================================================================
     # 1. DIRECT ROUTES (Resource-Level CRUD)

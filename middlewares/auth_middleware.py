@@ -47,6 +47,10 @@ class AuthMiddleware:
 
         # Applications deletion -> any authenticated user
         ("POST", r"^/applications/\d+/delete/?$", None, False),
+
+        # Admin panel -> admin only
+        ("GET",  r"^/admin(/.*)?$", ("admin",), False),
+        ("POST", r"^/admin(/.*)?$", ("admin",), False),
     ]
 
     # Authenticated API RBAC rules (enforced when an authenticated token/cookie is present,

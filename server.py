@@ -216,10 +216,17 @@ class SimpleHandler(BaseHTTPRequestHandler):
                 return
 
             # Dispatch through MVC Router:
-            clean_path = self.path.split('?')[0]
+            path_parts = self.path.split('?', 1)
+            clean_path = path_parts[0]
+            query_str = path_parts[1] if len(path_parts) > 1 else ''
             route_match = router.dispatch("GET", clean_path)
             if route_match:
                 handler, params = route_match
+                if query_str:
+                    qs = parse_qs(query_str)
+                    for k, v in qs.items():
+                        if k not in params:
+                            params[k] = v[0] if len(v) == 1 else v
                 result = handler(params)
                 self._send_result(result)
                 return

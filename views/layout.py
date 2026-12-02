@@ -20,30 +20,50 @@ class Layout:
         :param actions: Optional header action buttons (e.g. "Yeni İlan Ekle")
         :param alert_html: Optional alert message banner
         """
-        nav_items = [
-            ("home", "/", "Ana Sayfa"),
-            ("jobs", "/jobs", "İş & Staj İlanları"),
-            ("users", "/users", "Mezun Rehberi"),
-            ("applications", "/applications", "Başvuru Paneli"),
-            ("announcements", "/announcements", "Duyurular"),
-            ("about", "/about", "Tarihçe & Hakkımızda"),
-        ]
 
-        nav_links_html = ""
-        for key, href, label in nav_items:
-            active_cls = " active" if active_nav == key else ""
-            nav_links_html += f'<li><a href="{href}" class="nav-link{active_cls}">{label}</a></li>\n'
-
-        from typing import Optional
         import html as _html
         from middlewares.session_middleware import SessionManager
 
         current_user = SessionManager.get_current_user()
+
+        # Base navigation items
+        nav_items = [
+            ("home", "/", "Ana Sayfa"),
+            ("jobs", "/jobs", "Kariyer İlanları"),
+            ("users", "/users", "Mezun Rehberi"),
+            ("applications", "/applications", "Başvurular"),
+            ("announcements", "/announcements", "Duyurular"),
+            ("about", "/about", "Hakkında"),
+        ]
+
+        # Role-based navigation items
+        role_nav_items = []
+        if current_user:
+            role = str(current_user.get("role") or "").lower()
+            role_nav_items.append(("profile", "/profile", "Profilim"))
+            if role in ("alumni", "coordinator", "admin"):
+                role_nav_items.append(("my_jobs", "/my-jobs", "İlanlarım"))
+            if role in ("student", "alumni", "admin"):
+                role_nav_items.append(("my_applications", "/my-applications", "Başvurularım"))
+            if role == "coordinator":
+                role_nav_items.append(("coordinator", "/announcements", "Koordinatör"))
+
+        all_nav_items = nav_items + role_nav_items
+
+        nav_links_html = ""
+        for key, href, label in all_nav_items:
+            active_cls = " active" if active_nav == key else ""
+            nav_links_html += f'<li><a href="{href}" class="nav-link{active_cls}">{label}</a></li>\n'
+
         if current_user:
             cu_id = current_user.get("id")
             cu_name = _html.escape(str(current_user.get("name") or current_user.get("email") or "Üye"))
+            cu_role = str(current_user.get("role") or "").lower()
+            if cu_role == "admin":
+                admin_active = " active" if active_nav == "admin" else ""
+                nav_links_html += f'<li><a href="/admin" class="nav-link{admin_active}" style="color:#d4af37;">⚙️ Admin</a></li>\n'
             auth_actions_html = f'''
-                <a href="/users/{cu_id}" class="btn btn-ghost" title="Profilim">👤 {cu_name}</a>
+                <a href="/profile" class="btn btn-ghost" title="Profilim">👤 {cu_name}</a>
                 <a href="/logout" class="btn btn-ghost" title="Oturumu Kapat">🚪 Çıkış</a>
             '''
         else:

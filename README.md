@@ -5,6 +5,7 @@
 > 📚 **Hızlı Dokümantasyon Bağlantıları (Quick Documentation Anchors):**  
 > [🎨 **Kurumsal Marka Rehberi (`brand.md`)**](brand.md) &nbsp;|&nbsp; [📐 **Tasarım Sistemi Spesifikasyonu (`DESIGN.md`)**](DESIGN.md) &nbsp;|&nbsp; [🗄️ **Veritabanı Mimarisi (`ddd.md`)**](ddd.md) &nbsp;|&nbsp; [⚡ **Swagger API Dokümantasyonu**](/api/swagger)
 
+---
 
 ## 📌 1. Proje Özeti & Misyon
 
@@ -23,7 +24,9 @@ Platform; Hukuk, Tıp (Çapa), İktisat, Siyasal Bilgiler, İletişim, Edebiyat,
 - **Rektörlük & Fakülte Etkinlikleri:** Mezun buluşmaları, akademik seminerler ve kariyer zirveleri.
 - **Rol Tabanlı Yetkilendirme (RBAC):** Öğrenci, Doğrulanmış Mezun, Koordinatör ve Sistem Yöneticisi erişim seviyeleri.
 
-## 🔐 Authentication & Authorization
+---
+
+## 🔐 2. Authentication & Authorization
 - **Kayıt (Register):** `POST /api/register` – JSON gövde `{ "email": "...", "password": "..." }`. Şifre PBKDF2 ile hashlenir, yeni kullanıcı `role` = `student`, `status` = `pending` olur.
 - **Giriş (Login):** `POST /api/login` – aynı format. Başarılı oturumda `Set-Cookie: iu_session=...` ile imzalı oturum çerezi gönderilir.
 - **Oturum Yönetimi:** `middlewares/session_middleware.SessionManager` çerezi doğrular, `request.current_user` nesnesi oluşturur.
@@ -36,10 +39,10 @@ Platform; Hukuk, Tıp (Çapa), İktisat, Siyasal Bilgiler, İletişim, Edebiyat,
   - `middlewares/auth_middleware.py` – erişim kontrol kuralları.
   - `controllers/auth_controller.py` – oturum oluşturma ve sonlandırma.
   - `views/layout.py` – navigation’da rol‑tabanlı menü öğeleri.
+
 ---
 
-
-## 🛠️ 2. Architectural Choices & Technical Decisions
+## 🛠️ 3. Architectural Choices & Technical Decisions
 
 ### Backend: PHP
 - **Why Chosen:**
@@ -67,7 +70,9 @@ Platform; Hukuk, Tıp (Çapa), İktisat, Siyasal Bilgiler, İletişim, Edebiyat,
   - Maintaining up-to-date API and deployment documentation.
 
 
-## 🗄️ 3. Data Design & Database Schema
+---
+
+## 🗄️ 4. Data Design & Database Schema
 
 > 📖 **Full Specification:** For complete Entity-Relationship Diagrams (ERD), full data dictionary, column types, indexing heuristics, and 3NF normalization analysis, see the dedicated **[Data Design Documentation (ddd.md)](ddd.md)**.
 
@@ -90,7 +95,9 @@ departments (id, faculty_name, department_name, code)
 The data layer is engineered to transition from in-memory prototypes to production-grade persistent MySQL/PostgreSQL storage backed by named Docker volumes (solving the transient data loss demonstrated in *The Forgetting Test*). For detailed table constraints and Mermaid ERD visualizer, refer to **[ddd.md](ddd.md)**.
 
 
-## 🏛️ 4. MVC Architecture Overview
+---
+
+## 🏛️ 5. MVC Architecture Overview
 
 The Alumni platform follows the **Model-View-Controller (MVC)** architectural pattern to maintain strict separation of concerns, high maintainability, testability, and clean code organization.
 
@@ -120,8 +127,61 @@ Client <----------------------'
 | **View** (`V`) | Manages the presentation layer. Formats and renders output for end users, serving either responsive HTML pages or standardized JSON API responses. | `index.html`, `about.html`, `JsonResponse.php`, Swagger UI template |
 | **Controller** (`C`) | Acts as the orchestrator. Receives HTTP requests (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`), validates input, calls Model methods, and returns Views. | `UserController.php`, `AuthController.php`, `SimpleHandler` in `server.py` |
 
+---
 
-## 📂 5. Directory, Folder & File Structure
+## 🧱 6. Application Layers (Katmanlı Mimari)
+
+Platform, sorumlulukların net biçimde ayrılması (*Separation of Concerns*), test edilebilirlik ve sürdürülebilirlik için **çok katmanlı mimari (Layered Architecture)** ile yapılandırılmıştır. Her katman yalnızca bir alt katmanla iletişim kurar ve kendi sorumluluk alanı dışına çıkmaz.
+
+```text
+┌──────────────────────────────────────────────────────────────────────────────┐
+│  1. Presentation / View Layer        (views/, static/, index.html, JSON)    │
+│     • Dinamik rol-tabanlı navigasyon (views/layout.py), HTML & JSON yanıtlar │
+├──────────────────────────────────────────────────────────────────────────────┤
+│  2. Entrypoint & Routing Layer       (server.py, routes/router.py, web/api)  │
+│     • HTTP isteklerini doğrudan & iç içe (nested) rotalara yönlendirme       │
+├──────────────────────────────────────────────────────────────────────────────┤
+│  3. Middleware & Security Layer      (middlewares/)                          │
+│     • Logger, SessionManager, AuthMiddleware (RBAC), 404 & 5xx Guardians     │
+├──────────────────────────────────────────────────────────────────────────────┤
+│  4. Controller / Application Layer   (controllers/)                          │
+│     • Girdi doğrulama, iş akışı orkestrasyonu, Web & REST API yanıt üretimi │
+├──────────────────────────────────────────────────────────────────────────────┤
+│  5. Service & Outbound Layer         (services/ [Outbound: Mailing, etc.])   │
+│     • Harici servis çağrıları (SMTP Mailing, bildirimler, harici API'ler)    │
+├──────────────────────────────────────────────────────────────────────────────┤
+│  6. Domain / Model Layer             (models/)                               │
+│     • İş kuralları, şifre hashleme (PBKDF2), CRUD & ilişkisel veri erişimi   │
+├──────────────────────────────────────────────────────────────────────────────┤
+│  7. Persistence / Database Layer     (database/, migrations/, seeders/)      │
+│     • SQLite (geliştirme) & MySQL (production), parametreli SQL sorguları    │
+└──────────────────────────────────────────────────────────────────────────────┘
+```
+
+### Katman Sorumlulukları & Proje Eşleşmesi
+
+| Katman (Layer) | Temel Sorumluluk | Proje Dosyaları | Bağımlılık Kuralı |
+| :--- | :--- | :--- | :--- |
+| **1. Presentation / View Layer** | Kullanıcı arayüzü (HTML şablonları, dinamik rol-tabanlı menü, form bileşenleri) ve standart JSON API çıktılarının oluşturulması. | `views/layout.py`, `views/admin_view.py`, `views/user_profile_view.py`, `views/job_view.py`, `views/application_view.py`, `views/announcement_view.py` | Doğrudan veritabanına erişmez; yalnızca Controller'dan aldığı veriyi render eder. |
+| **2. Routing Layer** | Gelen HTTP metod (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`) ve URL desenlerini (`/jobs/{id}/apply`, `/api/users/{id}/jobs`, `/admin/*`) ilgili Controller aksiyonlarına bağlar. | `server.py`, `routes/router.py`, `routes/web.py`, `routes/api.py` | İş mantığı içermez; yalnızca rota eşleştirmesi yapar. |
+| **3. Middleware Layer** | İstek/yanıt yaşam döngüsündeki kesişen (*cross-cutting*) görevleri yönetir: oturum doğrulama, RBAC yetki kontrolü, loglama ve 404/5xx hata yakalama. | `middlewares/session_middleware.py`, `middlewares/auth_middleware.py`, `middlewares/logger_middleware.py`, `middlewares/not_found_guardian_middleware.py`, `middlewares/server_error_guardian_middleware.py` | Controller'dan önce çalışır; yetkisiz veya hatalı istekleri erken aşamada engeller. |
+| **4. Controller Layer** | HTTP isteğinden parametre/gövde verisini alır, doğrulama yapar, gerekli Model ve Service katmanlarını çağırır ve View veya JSON yanıtı döndürür. | `controllers/auth_controller.py`, `controllers/admin_controller.py`, `controllers/user_profile_controller.py`, `controllers/job_controller.py`, `controllers/application_controller.py`, `controllers/api_*_controller.py` | SQL sorgusu yazmaz; veri işlemleri için Model, dış işlemler için Service katmanını kullanır. |
+| **5. Service & Outbound Layer** | Birden fazla modeli ilgilendiren karmaşık iş süreçlerini ve harici (*outbound*) servis iletişimlerini (e-posta gönderimi, bulut medya depolama) soyutlar. | `services/mail_service.py`, `services/cloudinary_service.py` | Controller ve Model katmanlarını harici sağlayıcı detaylarından (SMTP / Cloudinary API) izole eder. |
+| **6. Model / Data Access Layer** | Varlık (*entity*) temsilleri, alan doğrulamaları, ilişkisel sorgular ve güvenli parametreli CRUD işlemlerini kapsüller. | `models/user.py`, `models/job_posting.py`, `models/job_application.py`, `models/announcement.py` | HTTP isteği veya HTML görünümü hakkında bilgi sahibi değildir. |
+| **7. Persistence / Database Layer** | Bağlantı havuzu/yönetimi, şema göçleri (*migrations*), fabrika verileri (*factories*) ve başlangıç tohumlaması (*seeders*). | `database/connection.py`, `database/migrations/`, `database/factories/`, `database/seeders/`, `migrate.py`, `seed.py` | En alt katmandır; üst katmanlara bağımlılığı yoktur. |
+
+### Örnek İstek Akışı (End-to-End Request Lifecycle)
+Örneğin bir öğrencinin `POST /jobs/42/apply` adresine iş başvurusu göndermesi:
+1. **Routing Layer (`routes/web.py`)** → URL ve metodu eşleştirir.
+2. **Middleware Layer (`AuthMiddleware` & `SessionManager`)** → `iu_session` çerezini doğrular, rolün `student` / `alumni` / `admin` olduğunu onaylar.
+3. **Controller Layer (`ApplicationController.submit_application`)** → Başvuru form alanlarını doğrular.
+4. **Model Layer (`JobApplication.create`)** → Parametreli SQL ile veritabanına kaydı yazar.
+5. **Outbound Service Layer (`MailService`)** → Başvuru sahibine onay e-postası, ilan sahibine yeni başvuru bildirimi gönderir.
+6. **Presentation Layer (`View` / Redirect)** → Kullanıcıya güncel başvuru durumunu gösterir ve **`LoggerMiddleware`** işlem süresini loglar.
+
+---
+
+## 📂 7. Directory, Folder & File Structure
 
 ```text
 alumni/
@@ -222,7 +282,9 @@ alumni/
    - Defines reproducible isolated runtimes for PHP-FPM, Nginx, and MySQL, ensuring zero configuration discrepancies between development and production.
 
 
-## 🚀 6. Quick Start & Running the Project
+---
+
+## 🚀 8. Quick Start & Running the Project
 
 ### Option A: Local Python Prototype Server (Current Development Server)
 ```bash
@@ -250,7 +312,9 @@ python server.py
 ```
 
 
-## 🛡️ 7. Middleware Architecture & Error Guardians
+---
+
+## 🛡️ 9. Middleware Architecture & Error Guardians
 
 The server incorporates an enterprise middleware pipeline ensuring observability, resilient error isolation, and developer-friendly debugging:
 
@@ -295,8 +359,83 @@ postman collection run postman_invalid_requests_collection.json
 # Result: 11 Requests, 18 Assertions (100% Passed)
 ```
 
+---
 
-## 📦 8. Production Deployment & Containers
+## 📤 10. Outbound & External Services (Dış Servisler & Mailing)
+
+Platformun çekirdek uygulama sınırları dışında kalan iletişimleri **Outbound Services (Dış Servisler)** katmanı üzerinden soyutlanır. Böylece iş mantığı harici sağlayıcılara (SMTP sunucuları, API servisleri) doğrudan bağımlı olmaz ve geliştirme/test ortamlarında kolayca değiştirilebilir (*provider-agnostic*).
+
+### 📧 Mailing Service (E-posta Gönderim Servisi)
+
+Platformun birincil dış servisi olan **Mailing Servisi**, kullanıcı yaşam döngüsü ve kariyer etkileşimleri boyunca otomatik işlemsel (*transactional*) e-postalar gönderir.
+
+#### Mimari Tasarım & Sağlayıcı Desteği
+```text
+Controller / Event Trigger
+        │
+        ▼
+[ MailService (Interface / Adapter) ]
+   ├── Development / Test  ──► Mailtrap SMTP / Local Console & File Logger
+   └── Production          ──► Kurumsal SMTP (@istanbul.edu.tr) veya Transactional API
+                               (Resend / SendGrid / Brevo / Mailgun)
+```
+
+#### Desteklenen / Planlanan E-posta Akışları (Email Workflows)
+
+| Tetikleyici Olay (Trigger) | İlgili Rota / Aksiyon | Alıcı (Recipient) | E-posta İçeriği |
+| :--- | :--- | :--- | :--- |
+| **Yeni Kayıt (Welcome & Verification)** | `POST /register`, `POST /api/register` | Yeni Kullanıcı (`student` / `alumni`) | Hoş geldin mesajı ve hesap/e-posta doğrulama bağlantısı (`status: pending`). |
+| **Admin Hesap Onayı & Rol Ataması** | `POST /admin/users/{id}/update` | Onaylanan Kullanıcı | Hesabın aktifleştirildiği (`status: active`) ve atanan rol (`alumni`, `coordinator`) bilgisi. |
+| **İş / Staj Başvurusu** | `POST /jobs/{job_id}/apply` | Başvuran + İlan Sahibi Mezun | Adaya başvuru alındı teyidi; ilan sahibine yeni aday bildirimi. |
+| **Mentorluk Talebi & Yanıtı** | Mentorluk Modülü | Mezun / Öğrenci | Yeni mentorluk talebi bildirimi ve kabul/red durum güncellemesi. |
+| **Duyuru & Etkinlik Bildirimi** | `POST /announcements` | İlgili Fakülte / Tüm Mezunlar | Rektörlük/Fakülte duyuruları ve yaklaşan mezun buluşması hatırlatmaları. |
+| **Şifre Sıfırlama (Password Reset)** | Auth Akışı | İlgili Kullanıcı | Süre kısıtlı, tek kullanımlık güvenli şifre sıfırlama linki. |
+
+#### Ortam Değişkenleri (`.env` Mailing Konfigürasyonu)
+```env
+# Outbound Mailing Service Configuration
+MAIL_MAILER=smtp                 # smtp | log | resend | sendgrid
+MAIL_HOST=sandbox.smtp.mailtrap.io
+MAIL_PORT=587
+MAIL_USERNAME=your_smtp_username
+MAIL_PASSWORD=your_smtp_password
+MAIL_ENCRYPTION=tls              # tls | ssl | none
+MAIL_FROM_ADDRESS=noreply@alumni.istanbul.edu.tr
+MAIL_FROM_NAME="İstanbul Üniversitesi Mezunlar Platformu"
+```
+
+#### Güvenilirlik & Güvenlik İlkeleri
+- **Asenkron / Bloklamayan Gönderim:** E-posta teslimatı HTTP yanıt süresini uzatmayacak şekilde kuyruk/arka plan işçisi (*background worker / thread*) uyumlu tasarlanır.
+- **Hata İzolasyonu & Loglama:** SMTP bağlantı hataları veya teslimat başarısızlıkları kullanıcı akışını çökertmeden yakalanır ve `logs/error.log` dosyasına kaydedilir.
+- **Ortam Güvenliği:** Yerel geliştirmede (`APP_ENV=local`) gerçek kullanıcılara yanlışlıkla e-posta gitmemesi için `MAIL_MAILER=log` veya **Mailtrap** sandbox kullanılır.
+- **Şablon Standardı:** Tüm e-postalar İÜ kurumsal kimliğine (`brand.md` — Bordo `#881337` & Altın `#d97706`) uygun HTML + düz metin (*plain-text fallback*) olarak hazırlanır ve üretimde **SPF / DKIM / DMARC** kayıtlarıyla doğrulanır.
+
+### ☁️ Cloudinary Media & Object Storage Service (Aktif 2. Dış Servis)
+
+Platform, kullanıcı profil fotoğrafları (avatar) ve kurumsal görsellerin bulutta saklanması ve CDN üzerinden hızlı sunulması için **Cloudinary Signed Upload REST API** entegrasyonunu (`services/cloudinary_service.py`) kullanır.
+
+- **Profil Fotoğrafı Yükleme (`/profile` & `POST /profile/avatar` & `POST /api/profile/avatar`):** Kullanıcılar bilgisayarlarından görsel yükleyebilir; dosya SHA-1 imzalı istekle Cloudinary'ye gönderilir, otomatik **256×256 (`c_fill,g_auto,q_auto,f_auto`)** CDN URL'sine dönüştürülüp `profiles.avatar_url` sütununa kaydedilir.
+- **Admin Paneli Medya Testi (`/admin/storage-test`):** Yöneticiler aktif Cloudinary yapılandırmasını görüntüleyebilir, tek tıkla örnek kampüs görseli veya özel görsel yükleyip canlı CDN bağlantısını doğrulayabilir.
+- **Ortam Değişkenleri (`.env`):**
+  ```env
+  CLOUDINARY_CLOUD_NAME=your_cloud_name
+  CLOUDINARY_API_KEY=your_api_key
+  CLOUDINARY_API_SECRET=your_api_secret
+  CLOUDINARY_FOLDER=iu_alumni
+  ```
+
+### 🌐 Diğer Dış Servisler (Other Outbound Integrations)
+
+| Dış Servis | Kullanım Amacı | Durum / Yaklaşım |
+| :--- | :--- | :--- |
+| **Mailtrap / SMTP Mailing** | Kayıt hoş geldin e-postası, şifre sıfırlama (`/forgot-password` → `/reset-password`), başvuru/rol bildirimleri, Admin Mail Test (`/admin/mail-test`). | **Aktif** (`services/mail_service.py`) |
+| **Cloudinary Object Storage & CDN** | Profil fotoğrafı (avatar) yükleme (`/profile/avatar`), otomatik boyutlandırma/CDN sunumu, Admin Medya Test (`/admin/storage-test`). | **Aktif** (`services/cloudinary_service.py`) |
+| **LinkedIn Profil Entegrasyonu** | Mezunların güncel şirket, unvan ve profesyonel profil bağlantılarının sergilenmesi. | Profil alanlarında aktif; OAuth profil senkronizasyonu için genişletilebilir. |
+| **Gözlemlenebilirlik & Hata İzleme** | `4xx` / `5xx` olaylarının `ERR-XXXXXXXX` korelasyon kimliğiyle takibi. | Yerel `logs/error.log` aktif; üretimde Sentry / harici log toplayıcıya aktarılabilir. |
+
+---
+
+## 📦 11. Production Deployment & Containers
 ```bash
 # 1. Clone repository
 git clone https://github.com/yasarzehra/alumni.git
@@ -307,7 +446,9 @@ docker compose up --build
 ```
 
 
-## 🔗 9. Key References & Documentation Anchors
+---
+
+## 🔗 12. Key References & Documentation Anchors
 
 <a id="brand-md"></a><a id="branch-md"></a>
 * 🎨 **[Brand & Design Guide (brand.md)](brand.md):** Kurumsal kimlik, misyon ve renk kılavuzu.

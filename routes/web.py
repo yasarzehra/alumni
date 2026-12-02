@@ -22,13 +22,15 @@ from controllers.announcement_controller import AnnouncementController
 from controllers.job_controller import JobController
 from controllers.application_controller import ApplicationController
 from controllers.auth_controller import AuthController
+from controllers.admin_controller import AdminController
+from controllers.user_profile_controller import UserProfileController
 
 
 def register_web_routes(router: Router) -> Router:
     """Register all Web browser CRUD routes with the View Layer."""
 
     # =========================================================================
-    # 0. AUTHENTICATION & REGISTRATION (/register, /login, /logout)
+    # 0. AUTHENTICATION, REGISTRATION & PASSWORD RESET
     # =========================================================================
     router.get('/register', lambda params, body=None: AuthController.register_form())
     router.post('/register', lambda params, body=None: AuthController.register_submit(body or {}))
@@ -36,6 +38,11 @@ def register_web_routes(router: Router) -> Router:
     router.post('/login', lambda params, body=None: AuthController.login_submit(body or {}))
     router.get('/logout', lambda params, body=None: AuthController.logout())
     router.post('/logout', lambda params, body=None: AuthController.logout())
+    router.get('/forgot-password', lambda params, body=None: AuthController.forgot_password_form())
+    router.post('/forgot-password', lambda params, body=None: AuthController.forgot_password_submit(body or {}))
+    router.get('/reset-password', lambda params, body=None: AuthController.reset_password_form(params.get('token', '')))
+    router.get('/reset-password/{token}', lambda params, body=None: AuthController.reset_password_form(params.get('token', '')))
+    router.post('/reset-password', lambda params, body=None: AuthController.reset_password_submit(body or {}))
 
     # =========================================================================
     # 1. DIRECT ROUTES (Resource-Level CRUD)
@@ -102,5 +109,28 @@ def register_web_routes(router: Router) -> Router:
     # 2.5 Job's Application Form & Submission: GET/POST /jobs/{job_id}/apply
     router.get('/jobs/{job_id}/apply', lambda params, body=None: ApplicationController.apply_form(params['job_id']))
     router.post('/jobs/{job_id}/apply', lambda params, body=None: ApplicationController.submit_application(params['job_id'], body or {}))
+
+    # User-specific pages
+    router.get('/profile',                 lambda params, body=None: UserProfileController.profile())
+    router.post('/profile/avatar',         lambda params, body=None: UserProfileController.upload_avatar(body or {}))
+    router.get('/my-jobs',                lambda params, body=None: UserProfileController.my_jobs())
+    router.get('/my-applications',        lambda params, body=None: UserProfileController.my_applications())
+    # =========================================================================
+    router.get('/admin',                                    lambda params, body=None: AdminController.dashboard())
+    router.get('/admin/users',                              lambda params, body=None: AdminController.users_index())
+    router.post('/admin/users/{id}/update',                 lambda params, body=None: AdminController.update_user(params['id'], body or {}))
+    router.post('/admin/users/{id}/role',                   lambda params, body=None: AdminController.update_user(params['id'], body or {}))
+    router.post('/admin/users/{id}/delete',                 lambda params, body=None: AdminController.delete_user(params['id']))
+    router.get('/admin/jobs',                               lambda params, body=None: AdminController.jobs_index())
+    router.post('/admin/jobs/{id}/delete',                  lambda params, body=None: AdminController.delete_job(params['id']))
+    router.get('/admin/announcements',                      lambda params, body=None: AdminController.announcements_index())
+    router.post('/admin/announcements/{id}/delete',         lambda params, body=None: AdminController.delete_announcement(params['id']))
+    router.get('/admin/applications',                       lambda params, body=None: AdminController.applications_index())
+    router.post('/admin/applications/{id}/status',          lambda params, body=None: AdminController.update_application_status(params['id'], body or {}))
+    router.post('/admin/applications/{id}/delete',          lambda params, body=None: AdminController.delete_application(params['id']))
+    router.get('/admin/mail-test',                          lambda params, body=None: AdminController.mail_test_form())
+    router.post('/admin/mail-test',                         lambda params, body=None: AdminController.mail_test_send(body or {}))
+    router.get('/admin/storage-test',                       lambda params, body=None: AdminController.storage_test_form())
+    router.post('/admin/storage-test',                      lambda params, body=None: AdminController.storage_test_upload(body or {}))
 
     return router

@@ -37,6 +37,8 @@
 !views/**
 !middlewares/
 !middlewares/**
+!services/
+!services/**
 !tests/
 !tests/**
 !postman_invalid_requests_collection.json

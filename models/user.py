@@ -3,7 +3,7 @@ User Model - MVC Architecture
 Backed by Persistent Database Connection (SQLite / MySQL).
 Replaces ephemeral in-memory storage with ACID-compliant relational persistence.
 """
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import List, Dict, Optional, Any
 import hashlib
 import hmac
@@ -39,6 +39,7 @@ class User:
             "updatedAt": row.get("updated_at"),
             "phone": row.get("phone"),
             "bio": row.get("bio"),
+            "avatar_url": row.get("avatar_url"),
             "linkedin_url": row.get("linkedin_url"),
             "company": row.get("current_company"),
             "title": row.get("current_title"),
@@ -53,7 +54,7 @@ class User:
         """
         query = """
             SELECT u.id, u.email, u.role, u.status, u.created_at, u.updated_at,
-                   p.first_name, p.last_name, p.phone, p.bio, p.linkedin_url,
+                   p.first_name, p.last_name, p.phone, p.bio, p.avatar_url, p.linkedin_url,
                    a.current_company, a.current_title, a.graduation_year
             FROM users u
             LEFT JOIN profiles p ON u.id = p.user_id
@@ -70,7 +71,7 @@ class User:
         """
         query = """
             SELECT u.id, u.email, u.role, u.status, u.created_at, u.updated_at,
-                   p.first_name, p.last_name, p.phone, p.bio, p.linkedin_url,
+                   p.first_name, p.last_name, p.phone, p.bio, p.avatar_url, p.linkedin_url,
                    a.current_company, a.current_title, a.graduation_year
             FROM users u
             LEFT JOIN profiles p ON u.id = p.user_id
@@ -87,7 +88,7 @@ class User:
         """
         query = """
             SELECT u.id, u.email, u.role, u.status, u.created_at, u.updated_at,
-                   p.first_name, p.last_name, p.phone, p.bio, p.linkedin_url,
+                   p.first_name, p.last_name, p.phone, p.bio, p.avatar_url, p.linkedin_url,
                    a.current_company, a.current_title, a.graduation_year
             FROM users u
             LEFT JOIN profiles p ON u.id = p.user_id
@@ -181,6 +182,126 @@ class User:
             raise ValueError("Hesabınız askıya alınmıştır. Mezunlar Koordinatörlüğü ile iletişime geçiniz.")
 
         return cls.find_by_id(row["id"])
+
+    # =========================================================================
+    # Password Reset Token Lifecycle
+    # =========================================================================
+
+    @staticmethod
+    def ensure_password_resets_table() -> None:
+        """Ensures password_resets table exists in the persistent database."""
+        Database.execute("""
+            CREATE TABLE IF NOT EXISTS password_resets (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                email TEXT NOT NULL,
+                token_hash TEXT NOT NULL UNIQUE,
+                expires_at TEXT NOT NULL,
+                used_at TEXT DEFAULT NULL,
+                created_at TEXT NOT NULL,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            )
+        """)
+
+    @staticmethod
+    def _hash_reset_token(raw_token: str) -> str:
+        return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+
+    @classmethod
+    def create_password_reset_token(cls, email: str, expires_minutes: int = 30) -> Optional[Dict[str, Any]]:
+        """
+        Generates a single-use, time-limited password reset token for a registered email.
+        Stores only the SHA-256 hash in DB and returns {'user': user, 'token': raw_token, 'expires_at': iso}.
+        Returns None if email is not registered.
+        """
+        email_clean = str(email or "").strip().lower()
+        if not email_clean or "@" not in email_clean:
+            raise ValueError("Lütfen geçerli bir e-posta adresi giriniz.")
+
+        cls.ensure_password_resets_table()
+        user = cls.find_by_email(email_clean)
+        if not user:
+            return None
+
+        raw_token = secrets.token_urlsafe(32)
+        token_hash = cls._hash_reset_token(raw_token)
+        now_dt = datetime.now(timezone.utc)
+        expires_dt = now_dt + timedelta(minutes=expires_minutes)
+
+        # Invalidate any previously issued unused tokens for this user
+        Database.execute(
+            "UPDATE password_resets SET used_at = ? WHERE user_id = ? AND used_at IS NULL",
+            (now_dt.isoformat(), int(user["id"])),
+        )
+
+        Database.insert("""
+            INSERT INTO password_resets (user_id, email, token_hash, expires_at, created_at)
+            VALUES (?, ?, ?, ?, ?)
+        """, (int(user["id"]), user["email"], token_hash, expires_dt.isoformat(), now_dt.isoformat()))
+
+        return {
+            "user": user,
+            "token": raw_token,
+            "expires_at": expires_dt.isoformat(),
+            "expires_minutes": expires_minutes,
+        }
+
+    @classmethod
+    def verify_password_reset_token(cls, raw_token: str) -> Optional[Dict[str, Any]]:
+        """Validates that a reset token exists, is unused, and has not expired."""
+        token_clean = str(raw_token or "").strip()
+        if not token_clean:
+            return None
+
+        cls.ensure_password_resets_table()
+        token_hash = cls._hash_reset_token(token_clean)
+        row = Database.fetch_one(
+            "SELECT * FROM password_resets WHERE token_hash = ? AND used_at IS NULL",
+            (token_hash,),
+        )
+        if not row:
+            return None
+
+        try:
+            expires_dt = datetime.fromisoformat(row["expires_at"])
+            if expires_dt.tzinfo is None:
+                expires_dt = expires_dt.replace(tzinfo=timezone.utc)
+            if datetime.now(timezone.utc) > expires_dt:
+                return None
+        except Exception:
+            return None
+
+        user = cls.find_by_id(int(row["user_id"]))
+        if not user:
+            return None
+        return {"reset_id": row["id"], "user": user, "expires_at": row["expires_at"]}
+
+    @classmethod
+    def reset_password_with_token(cls, raw_token: str, new_password: str, password_confirm: Optional[str] = None) -> Dict[str, Any]:
+        """Validates token and new password, updates password hash, and marks token used."""
+        verified = cls.verify_password_reset_token(raw_token)
+        if not verified:
+            raise ValueError("Şifre sıfırlama bağlantısı geçersiz veya süresi dolmuş. Lütfen yeni bir sıfırlama talebi oluşturun.")
+
+        pwd = str(new_password or "")
+        if len(pwd) < 6:
+            raise ValueError("Yeni şifre en az 6 karakter uzunluğunda olmalıdır.")
+        if password_confirm is not None and pwd != str(password_confirm):
+            raise ValueError("Girilen yeni şifreler birbiriyle eşleşmiyor.")
+
+        user = verified["user"]
+        now_iso = datetime.now(timezone.utc).isoformat()
+        new_hash = cls.hash_password(pwd)
+
+        Database.execute(
+            "UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?",
+            (new_hash, now_iso, int(user["id"])),
+        )
+        Database.execute(
+            "UPDATE password_resets SET used_at = ? WHERE id = ?",
+            (now_iso, int(verified["reset_id"])),
+        )
+        return cls.find_by_id(int(user["id"]))
 
     @staticmethod
     def get_departments() -> List[Dict[str, Any]]:

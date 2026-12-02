@@ -8,6 +8,8 @@ from models.job_application import JobApplication
 from models.job_posting import JobPosting
 from models.user import User
 from views.application_view import ApplicationView
+from middlewares.session_middleware import SessionManager
+from services.mail_service import MailService
 
 
 class ApplicationController:
@@ -64,12 +66,25 @@ class ApplicationController:
         """
         data["job_id"] = int(job_id)
         if not data.get("applicant_id"):
-            # Default to first available user
-            first_user = User.find_all()
-            data["applicant_id"] = first_user[0]["id"] if first_user else 1
+            current = SessionManager.get_current_user()
+            if current and current.get("id"):
+                data["applicant_id"] = current["id"]
+            else:
+                first_user = User.find_all()
+                data["applicant_id"] = first_user[0]["id"] if first_user else 1
 
         try:
             new_app = JobApplication.create(data)
+            applicant = User.find_by_id(int(data["applicant_id"]))
+            job = JobPosting.find_by_id(int(job_id))
+            if applicant and job:
+                MailService.send_job_application_email(
+                    applicant_email=applicant.get("email", ""),
+                    applicant_name=applicant.get("name", ""),
+                    job_title=job.get("title", f"İlan #{job_id}"),
+                    company_name=job.get("company_name", ""),
+                    application_id=new_app["id"],
+                )
             return ApplicationController.index(success=f"Başvurunuz başarıyla kaydedildi! (Başvuru #{new_app['id']})")
         except Exception as e:
             return ApplicationController.index(error=f"Başvuru hatası: {str(e)}")

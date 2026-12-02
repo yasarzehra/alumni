@@ -42,7 +42,10 @@ class LoggerMiddleware:
             f"res. type {status_code:<5}  "
             f"duration {elapsed_ms}ms"
         )
-        print(log_line, flush=True)
+        try:
+            print(log_line, flush=True)
+        except OSError:
+            pass
 
         # Log errors (4xx and 5xx) to logs/error.log
         if status_code >= 400:
