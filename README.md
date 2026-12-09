@@ -3,7 +3,7 @@
 1453'ten günümüze uzanan asırlık birikimiyle **İstanbul Üniversitesi** mezunlarını, öğrencilerini, akademisyenlerini ve iş dünyasını birbirine bağlayan kurumsal web ve API platformu.
 
 > 📚 **Hızlı Dokümantasyon Bağlantıları (Quick Documentation Anchors):**  
-> [🎨 **Kurumsal Marka Rehberi (`brand.md`)**](brand.md) &nbsp;|&nbsp; [📐 **Tasarım Sistemi Spesifikasyonu (`DESIGN.md`)**](DESIGN.md) &nbsp;|&nbsp; [🗄️ **Veritabanı Mimarisi (`ddd.md`)**](ddd.md) &nbsp;|&nbsp; [⚡ **Swagger API Dokümantasyonu**](/api/swagger)
+> [🌐 **Canlı Site (Live)**](https://iu-alumni-platform.onrender.com) &nbsp;|&nbsp; [🚀 **Live Bilgileri (`#live`)**](#live) &nbsp;|&nbsp; [🎨 **Kurumsal Marka Rehberi (`brand.md`)**](brand.md) &nbsp;|&nbsp; [📐 **Tasarım Sistemi Spesifikasyonu (`DESIGN.md`)**](DESIGN.md) &nbsp;|&nbsp; [🗄️ **Veritabanı Mimarisi (`ddd.md`)**](ddd.md) &nbsp;|&nbsp; [⚡ **Swagger API Dokümantasyonu**](https://iu-alumni-platform.onrender.com/api/swagger)
 
 ---
 
@@ -478,3 +478,40 @@ docker compose up --build
 * 🚀 **[Server Entrypoint (server.py)](server.py):** Python threaded server with Logger and 404/5xx Guardians.
 * 🛡️ **[404 Error Page (404.html)](404.html):** Responsive client-facing 404 Guardian error template.
 * 📖 **[Swagger API Specification (main.py)](main.py):** OpenAPI JSON spec and Swagger UI dashboard generator.
+
+---
+
+<a id="live"></a>
+## 🌐 Live (Canlı Ortam & Dağıtım Bilgileri)
+
+Uygulama **tamamen ücretsiz (Free Tier)** bulut altyapısı kullanılarak canlıya alınmıştır ve GitHub `main` dalına yapılan her push ile otomatik olarak güncellenir (`autoDeploy: true`).
+
+### 🔗 Canlı Bağlantılar
+| Alan | Canlı Adres (URL) | Açıklama |
+| :--- | :--- | :--- |
+| **🏠 Ana Sayfa** | https://iu-alumni-platform.onrender.com | İÜ Alumni platformu ana giriş ekranı |
+| **🔐 Giriş / Kayıt** | https://iu-alumni-platform.onrender.com/login · [/register](https://iu-alumni-platform.onrender.com/register) | Oturum açma, fakülte/bölüm seçimli kayıt & Mailtrap hoş geldin e-postası |
+| **🔑 Şifre Sıfırlama** | https://iu-alumni-platform.onrender.com/forgot-password | E-posta ile 30 dk geçerli tek kullanımlık güvenli şifre sıfırlama akışı |
+| **👤 Profil & Avatar** | https://iu-alumni-platform.onrender.com/profile | Kullanıcı profili & Cloudinary CDN profil fotoğrafı yükleme |
+| **⚙️ Admin Paneli** | https://iu-alumni-platform.onrender.com/admin | Rol/kullanıcı/ilan/duyuru/başvuru yönetimi (`admin` rolüne özel) |
+| **📧 Admin Mail Test** | https://iu-alumni-platform.onrender.com/admin/mail-test | Admin panelinden canlı Mailtrap SMTP test e-postası gönderimi |
+| **☁️ Admin Medya Test** | https://iu-alumni-platform.onrender.com/admin/storage-test | Admin panelinden canlı Cloudinary görsel yükleme & CDN testi |
+| **💚 Sağlık & DB Kontrolü** | https://iu-alumni-platform.onrender.com/api/health | Sunucu durumu ve canlı TiDB Cloud MySQL bağlantı doğrulaması |
+| **⚡ Swagger API Docs** | https://iu-alumni-platform.onrender.com/api/swagger | Etkileşimli OpenAPI / REST API dokümantasyonu |
+
+### 🏗️ Canlı Altyapı & Yapılan Entegrasyonlar (Free Plan Stack)
+- **Web Hosting (`Render.com` — Free Plan, Frankfurt):**
+  - Yerel `docker-compose.yml` yapısı **`render.yaml` (Render Blueprint)** ve üretim **`Dockerfile`** dosyasına dönüştürülerek Docker konteyneri olarak yayınlandı.
+  - Render'ın atadığı dinamik `$PORT` ortam değişkeni ve `/api/health` sağlık kontrolü yapılandırıldı.
+- **Bulut Veritabanı (`TiDB Cloud Serverless` — Free Starter, AWS Frankfurt):**
+  - MySQL 8.5 uyumlu `iu-alumni-db` cluster'ına **PyMySQL + TLS (`:4000`, `certifi`)** üzerinden güvenli bağlantı (`database/connection.py`) kuruldu.
+  - Konteyner açılışında **`database/bootstrap_cloud_db.py`** otomatik çalışarak `alumni_db` veritabanını, **13 tabloyu**, **31 İstanbul Üniversitesi fakülte/bölümünü**, örnek ilan/duyuruları ve yönetici hesabını idempotent olarak oluşturur.
+- **E-posta Servisi (`Mailtrap Sandbox SMTP` — STARTTLS `:587`):**
+  - `services/mail_service.py` adaptörü ile kayıt hoş geldin e-postası, şifre sıfırlama (`password_resets` tablosu + SHA-256 tek kullanımlık token), iş başvurusu onayı, admin rol/durum bildirimi ve Admin Paneli **Mail Test** aracı aktif edildi.
+- **Medya Depolama & CDN (`Cloudinary` — Free Plan):**
+  - `services/cloudinary_service.py` adaptörü (Signed SHA-1 Upload REST API) ile kullanıcı profil fotoğrafı yükleme (`/profile/avatar`, otomatik `256×256` CDN optimizasyonu) ve Admin Paneli **Medya Test** aracı entegre edildi.
+- **Güvenlik & Yetkilendirme:**
+  - `AuthMiddleware` ile rol tabanlı erişim kontrolü (`student`, `alumni`, `coordinator`, `admin`), dinamik rol-bazlı navigasyon, PBKDF2 şifre hashleme, HMAC-SHA256 imzalı oturum çerezi (`iu_session`).
+  - Tüm gizli anahtarlar (TiDB Cloud, Mailtrap, Cloudinary) `.gitignore` ile korunan yerel `.env` ve Render ortam değişkenleri (`sync: false`) üzerinden yönetilir; GitHub deposunda hiçbir gizli bilgi tutulmaz.
+
+> ⏱️ **Ücretsiz Plan Notu:** Render Free Tier servisi 15 dakika hareketsizlik sonrasında uyku moduna geçer. İlk ziyarette sunucunun uyanması yaklaşık 20–30 saniye sürebilir; ardından tüm sayfalar ve TiDB Cloud sorguları normal hızında çalışır.
