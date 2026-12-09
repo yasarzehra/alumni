@@ -19,54 +19,90 @@ class AuthMiddleware:
     # Web routes that require an active session and specific roles
     # Tuple: (HTTP_METHOD, regex_pattern, allowed_roles_or_None_for_any_logged_in, allow_self_user_id)
     PROTECTED_WEB_RULES: List[Tuple[str, str, Optional[Tuple[str, ...]], bool]] = [
-        # Job postings creation, editing, deletion -> alumni, coordinator, admin
-        ("GET", r"^/jobs/create/?$", ("alumni", "coordinator", "admin"), False),
-        ("GET", r"^/job-postings/create/?$", ("alumni", "coordinator", "admin"), False),
-        ("POST", r"^/jobs/?$", ("alumni", "coordinator", "admin"), False),
-        ("POST", r"^/job-postings/?$", ("alumni", "coordinator", "admin"), False),
-        ("GET", r"^/jobs/\d+/edit/?$", ("alumni", "coordinator", "admin"), False),
-        ("POST", r"^/jobs/\d+(/delete)?/?$", ("alumni", "coordinator", "admin"), False),
-        ("POST", r"^/job-postings/\d+(/delete)?/?$", ("alumni", "coordinator", "admin"), False),
+        # Job postings creation, editing, deletion -> alumni (own), coordinator (own), admin (all)
+        ("GET",    r"^/jobs/create/?$", ("alumni", "coordinator", "admin"), False),
+        ("GET",    r"^/job-postings/create/?$", ("alumni", "coordinator", "admin"), False),
+        ("POST",   r"^/jobs/?$", ("alumni", "coordinator", "admin"), False),
+        ("POST",   r"^/job-postings/?$", ("alumni", "coordinator", "admin"), False),
+        ("GET",    r"^/jobs/\d+/edit/?$", ("alumni", "coordinator", "admin"), False),
+        ("GET",    r"^/job-postings/\d+/edit/?$", ("alumni", "coordinator", "admin"), False),
+        ("POST",   r"^/jobs/\d+(/delete)?/?$", ("alumni", "coordinator", "admin"), False),
+        ("PUT",    r"^/jobs/\d+/?$", ("alumni", "coordinator", "admin"), False),
+        ("PATCH",  r"^/jobs/\d+/?$", ("alumni", "coordinator", "admin"), False),
+        ("DELETE", r"^/jobs/\d+/?$", ("alumni", "coordinator", "admin"), False),
+        ("POST",   r"^/job-postings/\d+(/delete)?/?$", ("alumni", "coordinator", "admin"), False),
+        ("PUT",    r"^/job-postings/\d+/?$", ("alumni", "coordinator", "admin"), False),
+        ("PATCH",  r"^/job-postings/\d+/?$", ("alumni", "coordinator", "admin"), False),
+        ("DELETE", r"^/job-postings/\d+/?$", ("alumni", "coordinator", "admin"), False),
 
         # Job application submission -> student, alumni, admin
-        ("GET", r"^/jobs/\d+/apply/?$", ("student", "alumni", "admin"), False),
-        ("POST", r"^/jobs/\d+/apply/?$", ("student", "alumni", "admin"), False),
+        ("GET",    r"^/jobs/\d+/apply/?$", ("student", "alumni", "admin"), False),
+        ("POST",   r"^/jobs/\d+/apply/?$", ("student", "alumni", "admin"), False),
 
         # Announcements management -> coordinator, admin
-        ("GET", r"^/announcements/create/?$", ("coordinator", "admin"), False),
-        ("POST", r"^/announcements/?$", ("coordinator", "admin"), False),
-        ("GET", r"^/announcements/\d+/edit/?$", ("coordinator", "admin"), False),
-        ("POST", r"^/announcements/\d+(/delete)?/?$", ("coordinator", "admin"), False),
+        ("GET",    r"^/announcements/create/?$", ("coordinator", "admin"), False),
+        ("POST",   r"^/announcements/?$", ("coordinator", "admin"), False),
+        ("GET",    r"^/announcements/\d+/edit/?$", ("coordinator", "admin"), False),
+        ("POST",   r"^/announcements/\d+(/delete)?/?$", ("coordinator", "admin"), False),
+        ("PUT",    r"^/announcements/\d+/?$", ("coordinator", "admin"), False),
+        ("PATCH",  r"^/announcements/\d+/?$", ("coordinator", "admin"), False),
+        ("DELETE", r"^/announcements/\d+/?$", ("coordinator", "admin"), False),
 
         # User management -> admin (or self for profile edit/update)
-        ("GET", r"^/users/create/?$", ("admin",), False),
-        ("POST", r"^/users/?$", ("admin",), False),
-        ("GET", r"^/users/(\d+)/edit/?$", ("admin",), True),
-        ("POST", r"^/users/(\d+)/?$", ("admin",), True),
-        ("POST", r"^/users/\d+/delete/?$", ("admin",), False),
+        ("GET",    r"^/users/create/?$", ("admin",), False),
+        ("POST",   r"^/users/?$", ("admin",), False),
+        ("GET",    r"^/users/(\d+)/edit/?$", ("admin",), True),
+        ("POST",   r"^/users/(\d+)/?$", ("admin",), True),
+        ("PUT",    r"^/users/(\d+)/?$", ("admin",), True),
+        ("PATCH",  r"^/users/(\d+)/?$", ("admin",), True),
+        ("POST",   r"^/users/\d+/delete/?$", ("admin",), False),
+        ("DELETE", r"^/users/\d+/?$", ("admin",), False),
 
         # Applications deletion -> any authenticated user
-        ("POST", r"^/applications/\d+/delete/?$", None, False),
+        ("POST",   r"^/applications/\d+/delete/?$", None, False),
+        ("DELETE", r"^/applications/\d+/?$", None, False),
 
         # Admin panel -> admin only
-        ("GET",  r"^/admin(/.*)?$", ("admin",), False),
-        ("POST", r"^/admin(/.*)?$", ("admin",), False),
+        ("GET",    r"^/admin(/.*)?$", ("admin",), False),
+        ("POST",   r"^/admin(/.*)?$", ("admin",), False),
     ]
 
-    # Authenticated API RBAC rules (enforced when an authenticated token/cookie is present,
-    # or for endpoints that strictly require auth like /api/me)
-    STRICT_AUTH_API_PREFIXES = ("/api/me",)
+    # Public auth API endpoints that do not require an active session
+    PUBLIC_API_WRITE_PATHS = (
+        "/api/register",
+        "/api/login",
+        "/api/logout",
+        "/api/forgot-password",
+        "/api/reset-password",
+    )
 
-    API_RBAC_RULES: List[Tuple[str, str, Tuple[str, ...]]] = [
-        ("POST", r"^/api/jobs/?$", ("alumni", "coordinator", "admin")),
-        ("POST", r"^/api/job-postings/?$", ("alumni", "coordinator", "admin")),
-        ("PUT", r"^/api/jobs/\d+/?$", ("alumni", "coordinator", "admin")),
-        ("PATCH", r"^/api/jobs/\d+/?$", ("alumni", "coordinator", "admin")),
+    STRICT_AUTH_API_PREFIXES = ("/api/me", "/api/profile/")
+
+    # API RBAC rules — authentication is ALWAYS required (401 if unauthenticated),
+    # and role is enforced (403 if not in allowed_roles; None = any authenticated user).
+    API_RBAC_RULES: List[Tuple[str, str, Optional[Tuple[str, ...]]]] = [
+        ("POST",   r"^/api/jobs/?$", ("alumni", "coordinator", "admin")),
+        ("POST",   r"^/api/job-postings/?$", ("alumni", "coordinator", "admin")),
+        ("POST",   r"^/api/users/\d+/jobs/?$", ("alumni", "coordinator", "admin")),
+        ("PUT",    r"^/api/jobs/\d+/?$", ("alumni", "coordinator", "admin")),
+        ("PATCH",  r"^/api/jobs/\d+/?$", ("alumni", "coordinator", "admin")),
         ("DELETE", r"^/api/jobs/\d+/?$", ("alumni", "coordinator", "admin")),
-        ("POST", r"^/api/announcements/?$", ("coordinator", "admin")),
-        ("PUT", r"^/api/announcements/\d+/?$", ("coordinator", "admin")),
-        ("PATCH", r"^/api/announcements/\d+/?$", ("coordinator", "admin")),
+        ("PUT",    r"^/api/job-postings/\d+/?$", ("alumni", "coordinator", "admin")),
+        ("PATCH",  r"^/api/job-postings/\d+/?$", ("alumni", "coordinator", "admin")),
+        ("DELETE", r"^/api/job-postings/\d+/?$", ("alumni", "coordinator", "admin")),
+        ("POST",   r"^/api/announcements/?$", ("coordinator", "admin")),
+        ("PUT",    r"^/api/announcements/\d+/?$", ("coordinator", "admin")),
+        ("PATCH",  r"^/api/announcements/\d+/?$", ("coordinator", "admin")),
         ("DELETE", r"^/api/announcements/\d+/?$", ("coordinator", "admin")),
+        ("POST",   r"^/api/users/?$", ("admin",)),
+        ("PUT",    r"^/api/users/\d+/?$", ("admin",)),
+        ("PATCH",  r"^/api/users/\d+/?$", ("admin",)),
+        ("DELETE", r"^/api/users/\d+/?$", ("admin",)),
+        ("POST",   r"^/api/applications/?$", ("student", "alumni", "admin")),
+        ("POST",   r"^/api/jobs/\d+/applications/?$", ("student", "alumni", "admin")),
+        ("PUT",    r"^/api/applications/\d+/?$", ("coordinator", "admin")),
+        ("PATCH",  r"^/api/applications/\d+/?$", ("coordinator", "admin")),
+        ("DELETE", r"^/api/applications/\d+/?$", None),
     ]
 
     @classmethod
@@ -139,20 +175,30 @@ class AuthMiddleware:
                     "json": {"error": "Unauthorized", "message": "Bu endpoint için geçerli bir oturum veya Bearer token gereklidir."}
                 }
 
-        # 2. API RBAC enforcement when caller provides an authenticated session/token
+        # 2. API RBAC enforcement (strictly requires auth on all protected API write/delete routes)
         if clean_path.startswith("/api/"):
-            if user:
-                user_role = str(user.get("role") or "student").lower()
-                for rule_method, pattern, allowed_roles in cls.API_RBAC_RULES:
-                    if method_upper == rule_method and re.match(pattern, clean_path):
-                        if user_role not in allowed_roles:
-                            return {
-                                "status": 403,
-                                "json": {
-                                    "error": "Forbidden",
-                                    "message": f"'{user_role}' rolü bu işlem için yetkili değil. Gerekli roller: {', '.join(allowed_roles)}"
-                                }
+            normalized_path = clean_path.rstrip("/")
+            if normalized_path in cls.PUBLIC_API_WRITE_PATHS:
+                return None
+            for rule_method, pattern, allowed_roles in cls.API_RBAC_RULES:
+                if method_upper == rule_method and re.match(pattern, clean_path):
+                    if not user:
+                        return {
+                            "status": 401,
+                            "json": {
+                                "error": "Unauthorized",
+                                "message": "Bu işlem için giriş yapmanız (oturum çerezi veya Bearer token) gereklidir."
                             }
+                        }
+                    user_role = str(user.get("role") or "student").lower()
+                    if allowed_roles is not None and user_role not in allowed_roles:
+                        return {
+                            "status": 403,
+                            "json": {
+                                "error": "Forbidden",
+                                "message": f"'{user_role}' rolü bu işlem için yetkili değil. Gerekli roller: {', '.join(allowed_roles)}"
+                            }
+                        }
             return None
 
         # 3. Protected Web UI routes

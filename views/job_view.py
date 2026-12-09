@@ -6,10 +6,26 @@ Redesigned with high-trust Istanbul University Dark Theme, Bento Job Cards, and 
 from typing import List, Dict, Any, Optional
 import html
 from views.layout import Layout
+from middlewares.session_middleware import SessionManager
 
 
 class JobView:
     """Renders modern HTML presentation for Job Posting resources."""
+
+    @staticmethod
+    def _can_create(user: Optional[Dict[str, Any]]) -> bool:
+        return bool(user and str(user.get("role") or "").lower() in ("alumni", "coordinator", "admin"))
+
+    @staticmethod
+    def _can_manage(job: Dict[str, Any], user: Optional[Dict[str, Any]]) -> bool:
+        if not user or not job:
+            return False
+        if str(user.get("role") or "").lower() == "admin":
+            return True
+        try:
+            return int(job.get("alumni_id") or -1) == int(user.get("id") or 0)
+        except (TypeError, ValueError):
+            return False
 
     @staticmethod
     def render_index(jobs: List[Dict[str, Any]], count: int, error: Optional[str] = None, success: Optional[str] = None, filter_user: Optional[Dict[str, Any]] = None) -> str:
@@ -22,6 +38,9 @@ class JobView:
         subtitle = "İstanbul Üniversitesi mezunlarının çalıştığı ve yönettiği seçkin kurumlardan kariyer & staj fırsatları."
         if filter_user:
             subtitle = f"<strong>{html.escape(filter_user.get('name', 'Kullanıcı'))}</strong> tarafından yayınlanan iş & staj ilanları."
+
+        current_user = SessionManager.get_current_user()
+        can_create_job = JobView._can_create(current_user)
 
         # Statistics
         full_time_cnt = sum(1 for j in jobs if j.get('employment_type') == 'full_time')
@@ -59,6 +78,15 @@ class JobView:
             author_id = j.get("alumni_id")
 
             salary_chip = f'<span style="font-size: 0.78rem; color: #d4af37; font-family: monospace; font-weight: 700; background: rgba(212, 175, 55, 0.12); padding: 3px 8px; border-radius: 6px;">💵 {salary}</span>' if salary else ''
+            card_manage_html = ""
+            if JobView._can_manage(j, current_user):
+                card_manage_html = (
+                    f'<a href="/jobs/{j_id}/edit" class="btn btn-sm btn-gold" title="İlanı Düzenle" style="padding: 6px 10px;">✏️</a>'
+                    f'<form action="/jobs/{j_id}/delete" method="POST" style="display: inline-block;" '
+                    f'onsubmit="return confirm(\'İş ilanı #{j_id} silinsin mi?\');">'
+                    f'<button type="submit" class="btn btn-sm btn-danger" title="İlanı Sil" style="padding: 6px 10px;">🗑️</button>'
+                    f'</form>'
+                )
 
             cards_html += f"""
             <div class="item-card">
@@ -122,23 +150,22 @@ class JobView:
                     <div style="display: flex; gap: 8px; align-items: center;">
                         <a href="/jobs/{j_id}" class="btn btn-sm btn-ghost" style="flex: 1; justify-content: center;" title="İlan Detayı">👁️ Detay</a>
                         <a href="/jobs/{j_id}/apply" class="btn btn-sm btn-burgundy" style="flex: 1.2; justify-content: center;" title="İlana Başvur">📝 Başvur</a>
-                        <form action="/jobs/{j_id}/delete" method="POST" style="display: inline-block;" onsubmit="return confirm('İş ilanı #{j_id} ({title}) silinsin mi?');">
-                            <button type="submit" class="btn btn-sm btn-danger" title="İlanı Sil" style="padding: 6px 10px;">🗑️</button>
-                        </form>
+                        {card_manage_html}
                     </div>
                 </div>
             </div>
             """
 
         if not jobs:
-            cards_html = """
+            empty_btn = '<a href="/jobs/create" class="btn btn-burgundy">+ İlk İlanı Yayınla</a>' if can_create_job else ''
+            cards_html = f"""
             <div style="grid-column: 1 / -1; padding: 60px 24px; text-align: center; background: var(--dark-card); border: 1px solid var(--dark-border); border-radius: 18px;">
                 <div style="font-size: 3rem; margin-bottom: 12px;">💼</div>
                 <h3 style="font-family: 'Cinzel', serif; font-size: 1.4rem; color: #ffffff; margin-bottom: 8px;">Henüz İlan Yayınlanmadı</h3>
                 <p style="color: var(--text-muted); font-size: 0.95rem; max-width: 480px; margin: 0 auto 20px;">
                     İlk kariyer veya staj ilanını açarak İstanbul Üniversitesi öğrencileri ve mezunlarıyla buluşun.
                 </p>
-                <a href="/jobs/create" class="btn btn-burgundy">+ İlk İlanı Yayınla</a>
+                {empty_btn}
             </div>
             """
 
@@ -173,7 +200,7 @@ class JobView:
             </div>
             <div style="display: flex; gap: 8px;">
                 <a href="/api/jobs" class="btn btn-sm btn-ghost" title="REST API JSON">⚡ API JSON</a>
-                <a href="/jobs/create" class="btn btn-sm btn-burgundy">+ Yeni İlan Ekle</a>
+                {'<a href="/jobs/create" class="btn btn-sm btn-burgundy">+ Yeni İlan Ekle</a>' if can_create_job else ''}
             </div>
         </div>
 
@@ -188,7 +215,7 @@ class JobView:
             active_nav="jobs",
             content=content,
             subtitle=subtitle,
-            actions='<a href="/jobs/create" class="btn btn-burgundy">+ Yeni İlan Yayınla</a>',
+            actions='<a href="/jobs/create" class="btn btn-burgundy">+ Yeni İlan Yayınla</a>' if can_create_job else '',
             alert_html=alert_html
         )
 
@@ -234,6 +261,15 @@ class JobView:
             Kurum Sitesinden Başvur &rarr;
         </a>
         """ if app_url else ""
+
+        current_user = SessionManager.get_current_user()
+        can_manage_job = JobView._can_manage(job, current_user)
+        manage_actions_html = (
+            f'<a href="/jobs/{j_id}/edit" class="btn btn-gold">✏️ İlanı Düzenle</a>'
+            f'<form action="/jobs/{j_id}/delete" method="POST" style="display: inline;" onsubmit="return confirm(\'Bu ilan silinecektir. Emin misiniz?\');">'
+            f'<button type="submit" class="btn btn-danger">🗑️ İlanı Kaldır</button>'
+            f'</form>'
+        ) if can_manage_job else ''
 
         content = f"""
         <div class="card" style="max-width: 860px; margin: 0 auto; position: relative;">
@@ -291,10 +327,7 @@ class JobView:
             <!-- Alt Aksiyon Çubuğu -->
             <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 36px; padding-top: 24px; border-top: 1px solid var(--dark-border); flex-wrap: wrap; gap: 14px;">
                 <div style="display: flex; gap: 10px;">
-                    <a href="/jobs/{j_id}/edit" class="btn btn-gold">✏️ İlanı Düzenle</a>
-                    <form action="/jobs/{j_id}/delete" method="POST" style="display: inline;" onsubmit="return confirm('Bu ilan silinecektir. Emin misiniz?');">
-                        <button type="submit" class="btn btn-danger">🗑️ İlanı Kaldır</button>
-                    </form>
+                    {manage_actions_html}
                 </div>
                 <div style="display: flex; gap: 10px;">
                     <a href="/api/jobs/{j_id}" class="btn btn-ghost">⚡ API JSON</a>
@@ -380,6 +413,94 @@ class JobView:
             content=content,
             subtitle="İÜ Mezun ve Öğrenci Kariyer Ağına yeni iş/staj ilanı ekleyin.",
             actions='<a href="/jobs" class="btn btn-ghost">&larr; İlan Listesine Dön</a>'
+        )
+
+    @staticmethod
+    def render_edit(job: Dict[str, Any]) -> str:
+        j_id = job.get('id')
+        title = html.escape(str(job.get('title') or ''))
+        company = html.escape(str(job.get('company_name') or ''))
+        location = html.escape(str(job.get('location') or ''))
+        emp_type = str(job.get('employment_type') or 'full_time')
+        description = html.escape(str(job.get('description') or ''))
+        requirements = html.escape(str(job.get('requirements') or ''))
+        salary = html.escape(str(job.get('salary_range') or ''))
+        app_url = html.escape(str(job.get('application_url') or ''))
+
+        emp_opts = "".join(
+            f'<option value="{val}"{" selected" if emp_type == val else ""}>{lbl}</option>'
+            for val, lbl in [
+                ("full_time", "💼 Tam Zamanlı (Full-Time)"),
+                ("part_time", "⏱️ Yarı Zamanlı (Part-Time)"),
+                ("internship", "🎓 Staj (Öğrenci / Yeni Mezun)"),
+                ("contract", "📝 Sözleşmeli / Proje Bazlı"),
+            ]
+        )
+
+        content = f"""
+        <div class="card" style="max-width: 720px; margin: 0 auto; position: relative;">
+            <div style="margin-bottom: 26px; border-bottom: 1px solid var(--dark-border); padding-bottom: 18px;">
+                <span class="badge badge-gold" style="margin-bottom: 10px;">İlan Düzenle #{j_id}</span>
+                <h2 style="font-family: 'Cinzel', serif; font-size: 1.7rem; color: #ffffff;">İlan Bilgilerini Güncelleyin</h2>
+            </div>
+
+            <form action="/jobs/{j_id}" method="POST">
+                <div class="form-group">
+                    <label class="form-label" for="title">Pozisyon / Unvan *</label>
+                    <input type="text" id="title" name="title" class="form-control" value="{title}" required>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+                    <div class="form-group">
+                        <label class="form-label" for="company_name">Şirket / Kurum Adı *</label>
+                        <input type="text" id="company_name" name="company_name" class="form-control" value="{company}" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="location">Lokasyon</label>
+                        <input type="text" id="location" name="location" class="form-control" value="{location}">
+                    </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+                    <div class="form-group">
+                        <label class="form-label" for="employment_type">İstihdam Türü</label>
+                        <select id="employment_type" name="employment_type" class="form-control">{emp_opts}</select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="salary_range">Ücret Aralığı (Opsiyonel)</label>
+                        <input type="text" id="salary_range" name="salary_range" class="form-control" value="{salary}">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="description">İş Tanımı & Sorumluluklar *</label>
+                    <textarea id="description" name="description" class="form-control" rows="5" required>{description}</textarea>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="requirements">Aranan Nitelikler (Opsiyonel)</label>
+                    <textarea id="requirements" name="requirements" class="form-control" rows="3">{requirements}</textarea>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="application_url">Harici Başvuru URL'si (Opsiyonel)</label>
+                    <input type="url" id="application_url" name="application_url" class="form-control" value="{app_url}">
+                </div>
+
+                <div style="display: flex; gap: 12px; margin-top: 30px;">
+                    <button type="submit" class="btn btn-gold" style="flex: 1; justify-content: center; font-size: 1rem; padding: 12px;">💾 Değişiklikleri Kaydet</button>
+                    <a href="/jobs/{j_id}" class="btn btn-ghost" style="padding: 12px 20px;">İptal</a>
+                </div>
+            </form>
+        </div>
+        """
+
+        return Layout.render(
+            title=f"İlan #{j_id} Düzenle",
+            active_nav="jobs",
+            content=content,
+            subtitle="Yalnızca ilan sahibi veya sistem yöneticisi bu ilanı güncelleyebilir.",
+            actions=f'<a href="/jobs/{j_id}" class="btn btn-ghost">&larr; İlana Dön</a>'
         )
 
     @staticmethod

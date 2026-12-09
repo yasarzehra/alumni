@@ -704,7 +704,7 @@ class Layout:
             <div class="nav-actions">
                 {auth_actions_html}
                 <a href="/api/swagger" class="btn btn-ghost" title="OpenAPI / Swagger">⚡ API Docs</a>
-                <a href="/jobs/create" class="btn btn-burgundy">+ İlan Ver</a>
+                {'<a href="/jobs/create" class="btn btn-burgundy">+ İlan Ver</a>' if (current_user and str(current_user.get("role") or "").lower() in ("alumni", "coordinator", "admin")) else ''}
             </div>
         </div>
     </nav>

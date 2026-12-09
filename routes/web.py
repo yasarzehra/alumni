@@ -78,7 +78,7 @@ def register_web_routes(router: Router) -> Router:
         router.post(f'{prefix}', lambda params, body=None: JobController.store(body or {}))
         router.get(f'{prefix}', lambda params, body=None: JobController.index())
         router.get(f'{prefix}/{{id}}', lambda params, body=None: JobController.show(params['id']))
-        router.get(f'{prefix}/{{id}}/edit', lambda params, body=None: JobController.show(params['id']))
+        router.get(f'{prefix}/{{id}}/edit', lambda params, body=None: JobController.edit(params['id']))
         router.post(f'{prefix}/{{id}}', lambda params, body=None: JobController.update(params['id'], body or {}, partial=False))
         router.put(f'{prefix}/{{id}}', lambda params, body=None: JobController.update(params['id'], body or {}, partial=False))
         router.patch(f'{prefix}/{{id}}', lambda params, body=None: JobController.update(params['id'], body or {}, partial=True))
