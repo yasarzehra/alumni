@@ -15,6 +15,8 @@ from middlewares.not_found_guardian_middleware import NotFoundGuardianMiddleware
 from middlewares.server_error_guardian_middleware import ServerErrorGuardianMiddleware
 from middlewares.session_middleware import SessionManager
 from middlewares.auth_middleware import AuthMiddleware
+from database.connection import Database
+from database.bootstrap_cloud_db import bootstrap_database
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -184,11 +186,17 @@ class SimpleHandler(BaseHTTPRequestHandler):
                 self._send(200, 'application/json', json.dumps(OPENAPI_SPEC, ensure_ascii=False, indent=2))
                 return
 
-            # 6. Task: GET /api/health -> JSON
+            # 6. Task: GET /api/health -> JSON (also used by Render.com Health Check)
             if self.path in ['/api/health', '/api/health/', '/health', '/health/']:
+                db_info = Database.get_info()
+                try:
+                    Database.fetch_one("SELECT 1 AS ok")
+                except Exception as db_err:
+                    db_info["status"] = f"Error: {db_err}"
                 health_response = json.dumps({
                     "status": "UP",
-                    "timestamp": datetime.now(timezone.utc).isoformat()
+                    "timestamp": datetime.now(timezone.utc).isoformat(),
+                    "database": db_info
                 }, ensure_ascii=False, indent=2)
                 self._send(200, 'application/json', health_response)
                 return
@@ -365,24 +373,32 @@ class SimpleHandler(BaseHTTPRequestHandler):
 
 
 if __name__ == '__main__':
-    # Ensure database connection & verify entities exist
+    # Bootstrap Cloud DB (TiDB Cloud MySQL) or local SQLite idempotently on startup
     try:
+        bootstrap_database()
+        db_info = Database.get_info()
         user_count = len(User.find_all())
         announcement_count = len(Announcement.find_all())
         job_count = len(JobPosting.find_all())
         app_count = len(JobApplication.find_all())
-        print(f"[DB] Baglanti saglandi. Mevcut kayitlar: {user_count} Kullanici, {announcement_count} Duyuru, {job_count} Is Ilani, {app_count} Basvuru.")
+        print(f"[DB] Baglanti saglandi ({db_info.get('driver')}). Mevcut kayitlar: {user_count} Kullanici, {announcement_count} Duyuru, {job_count} Is Ilani, {app_count} Basvuru.")
     except Exception as e:
-        print(f"[DB] Uyari: Veritabani baglantisi sirasinda hata: {e}")
+        print(f"[DB] Uyari: Veritabani baslatma/baglanti sirasinda hata: {e}")
 
-    port = 80
-    try:
-        server = ThreadingHTTPServer(('0.0.0.0', 80), SimpleHandler)
-        print("Sunucu calisiyor: http://localhost")
-    except Exception:
-        port = 8000
-        server = ThreadingHTTPServer(('0.0.0.0', 8000), SimpleHandler)
-        print("Sunucu calisiyor: http://localhost:8000")
+    env_port = os.environ.get("PORT")
+    if env_port:
+        port = int(env_port)
+        server = ThreadingHTTPServer(('0.0.0.0', port), SimpleHandler)
+        print(f"Sunucu calisiyor (Cloud/Render): http://0.0.0.0:{port}")
+    else:
+        port = 80
+        try:
+            server = ThreadingHTTPServer(('0.0.0.0', 80), SimpleHandler)
+            print("Sunucu calisiyor: http://localhost")
+        except Exception:
+            port = 8000
+            server = ThreadingHTTPServer(('0.0.0.0', 8000), SimpleHandler)
+            print("Sunucu calisiyor: http://localhost:8000")
 
     print("\n--- DIRECT ROUTES (Resource-Level) ---")
     print("-> GET /users                          -> Web HTML Kullanici Listesi")

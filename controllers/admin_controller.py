@@ -30,13 +30,16 @@ class AdminController:
         role_counts = {r["role"]: r["c"] for r in
                        (Database.fetch_all("SELECT role, COUNT(*) AS c FROM users GROUP BY role") or [])}
 
-        # Recent items
+        # Recent items (dialect-neutral SQL for both TiDB/MySQL and SQLite)
         recent_users = Database.fetch_all(
-            "SELECT u.id, u.email, u.role, u.status, u.created_at, "
-            "COALESCE(p.first_name||' '||p.last_name, u.email) AS name "
+            "SELECT u.id, u.email, u.role, u.status, u.created_at, p.first_name, p.last_name "
             "FROM users u LEFT JOIN profiles p ON p.user_id=u.id "
             "ORDER BY u.id DESC LIMIT 5"
         ) or []
+        for u in recent_users:
+            full = f"{u.get('first_name') or ''} {u.get('last_name') or ''}".strip()
+            u["name"] = full or u.get("email", "")
+
         recent_jobs = Database.fetch_all(
             "SELECT id, title, company_name, employment_type, status, created_at FROM job_postings ORDER BY id DESC LIMIT 5"
         ) or []
@@ -44,8 +47,8 @@ class AdminController:
             "SELECT id, title, category, status, created_at FROM announcements ORDER BY id DESC LIMIT 5"
         ) or []
         recent_applications = Database.fetch_all(
-            "SELECT ja.id, COALESCE(jp.title, 'İlan #'||ja.job_id) AS job_title, "
-            "COALESCE(p.first_name||' '||p.last_name, u.email) AS applicant, "
+            "SELECT ja.id, ja.job_id, jp.title AS job_title, "
+            "p.first_name, p.last_name, u.email AS applicant_email, "
             "ja.status, ja.created_at "
             "FROM job_applications ja "
             "LEFT JOIN job_postings jp ON jp.id=ja.job_id "
@@ -53,6 +56,11 @@ class AdminController:
             "LEFT JOIN profiles p ON p.user_id=u.id "
             "ORDER BY ja.id DESC LIMIT 5"
         ) or []
+        for app in recent_applications:
+            if not app.get("job_title"):
+                app["job_title"] = f"İlan #{app.get('job_id')}"
+            full = f"{app.get('first_name') or ''} {app.get('last_name') or ''}".strip()
+            app["applicant"] = full or app.get("applicant_email") or ""
 
         stats = {
             "total_users": total_users,
@@ -75,14 +83,15 @@ class AdminController:
         from views.admin_view import AdminView
         users = Database.fetch_all(
             "SELECT u.id, u.email, u.role, u.status, u.created_at, "
-            "COALESCE(p.first_name||' '||p.last_name, '') AS name, "
-            "p.phone, d.department_name AS department "
+            "p.first_name, p.last_name, p.phone, d.department_name AS department "
             "FROM users u "
             "LEFT JOIN profiles p ON p.user_id=u.id "
             "LEFT JOIN alumni_details ad ON ad.profile_id=p.id "
             "LEFT JOIN departments d ON d.id=ad.department_id "
             "ORDER BY u.id DESC"
         ) or []
+        for u in users:
+            u["name"] = f"{u.get('first_name') or ''} {u.get('last_name') or ''}".strip()
         return AdminView.render_users(users)
 
     @staticmethod
@@ -98,14 +107,15 @@ class AdminController:
             (role, status, int(user_id))
         )
         updated_user = Database.fetch_one(
-            "SELECT u.email, COALESCE(p.first_name||' '||p.last_name, u.email) AS name "
+            "SELECT u.email, p.first_name, p.last_name "
             "FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE u.id=?",
             (int(user_id),)
         )
         if updated_user and updated_user.get("email"):
+            full_name = f"{updated_user.get('first_name') or ''} {updated_user.get('last_name') or ''}".strip() or updated_user["email"]
             MailService.send_account_status_email(
                 to_email=updated_user["email"],
-                name=updated_user.get("name", ""),
+                name=full_name,
                 role=role,
                 status=status,
             )
@@ -140,12 +150,15 @@ class AdminController:
         from views.admin_view import AdminView
         jobs = Database.fetch_all(
             "SELECT jp.id, jp.title, jp.company_name, jp.employment_type, jp.location, jp.status, jp.created_at, "
-            "COALESCE(p.first_name||' '||p.last_name, u.email) AS author "
+            "p.first_name, p.last_name, u.email AS author_email "
             "FROM job_postings jp "
             "LEFT JOIN users u ON u.id=jp.alumni_id "
             "LEFT JOIN profiles p ON p.user_id=u.id "
             "ORDER BY jp.id DESC"
         ) or []
+        for j in jobs:
+            full = f"{j.get('first_name') or ''} {j.get('last_name') or ''}".strip()
+            j["author"] = full or j.get("author_email") or ""
         return AdminView.render_jobs(jobs)
 
     @staticmethod
@@ -178,15 +191,20 @@ class AdminController:
     def applications_index():
         from views.admin_view import AdminView
         apps = Database.fetch_all(
-            "SELECT ja.id, COALESCE(jp.title, 'İlan #'||ja.job_id) AS job_title, COALESCE(jp.company_name, '') AS company_name, "
-            "COALESCE(p.first_name||' '||p.last_name, u.email) AS applicant, "
-            "u.email AS applicant_email, ja.status, ja.created_at "
+            "SELECT ja.id, ja.job_id, jp.title AS job_title, jp.company_name, "
+            "p.first_name, p.last_name, u.email AS applicant_email, ja.status, ja.created_at "
             "FROM job_applications ja "
             "LEFT JOIN job_postings jp ON jp.id=ja.job_id "
             "LEFT JOIN users u ON u.id=ja.applicant_id "
             "LEFT JOIN profiles p ON p.user_id=u.id "
             "ORDER BY ja.id DESC"
         ) or []
+        for a in apps:
+            if not a.get("job_title"):
+                a["job_title"] = f"İlan #{a.get('job_id')}"
+            a["company_name"] = a.get("company_name") or ""
+            full = f"{a.get('first_name') or ''} {a.get('last_name') or ''}".strip()
+            a["applicant"] = full or a.get("applicant_email") or ""
         return AdminView.render_applications(apps)
 
     @staticmethod

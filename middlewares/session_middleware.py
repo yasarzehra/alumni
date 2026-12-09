@@ -13,7 +13,12 @@ import time
 from http.cookies import SimpleCookie
 from typing import Any, Dict, Optional
 
-_SECRET_KEY = os.environ.get("IU_SESSION_SECRET", "iu-alumni-1453-beyazit-session-secret-key").encode("utf-8")
+_SECRET_KEY = (
+    os.environ.get("SESSION_SECRET")
+    or os.environ.get("IU_SESSION_SECRET")
+    or os.environ.get("APP_KEY")
+    or "iu-alumni-1453-beyazit-session-secret-key"
+).encode("utf-8")
 _SESSION_COOKIE_NAME = "iu_session"
 _SESSION_TTL_SECONDS = 86400  # 24 hours
 

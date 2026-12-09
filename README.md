@@ -436,12 +436,31 @@ Platform, kullanıcı profil fotoğrafları (avatar) ve kurumsal görsellerin bu
 ---
 
 ## 📦 11. Production Deployment & Containers
+
+### Option A: Free Cloud Deployment (`Render.com` + `TiDB Cloud` + `render.yaml`)
+`docker-compose.yml` içindeki çoklu servis mimarisi, ücretsiz bulut ortamına taşınmak üzere **`render.yaml` (Render Blueprint)** ve **TiDB Cloud Serverless MySQL** ikilisine dönüştürülmüştür:
+
+```text
+GitHub (yasarzehra/alumni)
+   │  (render.yaml Blueprint + Dockerfile)
+   ▼
+Render.com Web Service (Free Plan, Frankfurt, Docker)
+   ├──► TiDB Cloud Serverless MySQL (Free Starter, AWS Frankfurt, TLS :4000)
+   ├──► Mailtrap Sandbox SMTP (TLS :587)
+   └──► Cloudinary Media Storage & CDN (HTTPS)
+```
+
+1. **Veritabanı (`TiDB Cloud`):** Ücretsiz Starter cluster oluşturulur ve TLS bağlantısı (`DB_CONNECTION=mysql`, `DB_PORT=4000`, `DB_SSL=true`) Render ortam değişkenlerine tanımlanır.
+2. **Otomatik Şema & Seed (`database/bootstrap_cloud_db.py`):** Konteyner ilk ayağa kalktığında `alumni_db` veritabanı, 13 tablo, 31 İÜ bölümü ve başlangıç kayıtları idempotent olarak kurulur.
+3. **Render Blueprint (`render.yaml`):** Render Dashboard → **New + → Blueprint** üzerinden repo seçilir; sağlık kontrolü (`/api/health`) ve otomatik deploy aktif olur.
+
+### Option B: Local Docker Compose
 ```bash
 # 1. Clone repository
 git clone https://github.com/yasarzehra/alumni.git
 cd alumni
 
-# 2. Spin up containers (PHP-FPM, Nginx, MySQL)
+# 2. Spin up containers (Web + MySQL)
 docker compose up --build
 ```
 

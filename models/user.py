@@ -189,19 +189,34 @@ class User:
 
     @staticmethod
     def ensure_password_resets_table() -> None:
-        """Ensures password_resets table exists in the persistent database."""
-        Database.execute("""
-            CREATE TABLE IF NOT EXISTS password_resets (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                user_id INTEGER NOT NULL,
-                email TEXT NOT NULL,
-                token_hash TEXT NOT NULL UNIQUE,
-                expires_at TEXT NOT NULL,
-                used_at TEXT DEFAULT NULL,
-                created_at TEXT NOT NULL,
-                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-            )
-        """)
+        """Ensures password_resets table exists in the persistent database (MySQL/TiDB & SQLite)."""
+        if Database.is_mysql():
+            Database.execute("""
+                CREATE TABLE IF NOT EXISTS password_resets (
+                    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                    user_id BIGINT UNSIGNED NOT NULL,
+                    email VARCHAR(255) NOT NULL,
+                    token_hash VARCHAR(128) NOT NULL UNIQUE,
+                    expires_at VARCHAR(64) NOT NULL,
+                    used_at VARCHAR(64) NULL,
+                    created_at VARCHAR(64) NOT NULL,
+                    INDEX idx_password_resets_email (email),
+                    CONSTRAINT fk_password_resets_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+            """)
+        else:
+            Database.execute("""
+                CREATE TABLE IF NOT EXISTS password_resets (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id INTEGER NOT NULL,
+                    email TEXT NOT NULL,
+                    token_hash TEXT NOT NULL UNIQUE,
+                    expires_at TEXT NOT NULL,
+                    used_at TEXT DEFAULT NULL,
+                    created_at TEXT NOT NULL,
+                    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+                )
+            """)
 
     @staticmethod
     def _hash_reset_token(raw_token: str) -> str:

@@ -113,10 +113,13 @@ class UserProfileController:
             return {"redirect": "/login"}
         uid = int(user["id"])
         apps = Database.fetch_all(
-            "SELECT ja.id, COALESCE(jp.title, 'İlan #'||ja.job_id) AS job_title, ja.status, ja.created_at "
+            "SELECT ja.id, ja.job_id, jp.title AS job_title, ja.status, ja.created_at "
             "FROM job_applications ja "
             "LEFT JOIN job_postings jp ON jp.id = ja.job_id "
             "WHERE ja.applicant_id = ? ORDER BY ja.id DESC",
             (uid,),
         ) or []
+        for a in apps:
+            if not a.get("job_title"):
+                a["job_title"] = f"İlan #{a.get('job_id')}"
         return UserProfileView.render_applications(apps)

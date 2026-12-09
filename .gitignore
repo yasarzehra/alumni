@@ -13,7 +13,10 @@
 !brand.md
 !DESIGN.md
 !Dockerfile
+!.dockerignore
 !docker-compose.yml
+!render.yaml
+!requirements.txt
 !docker/
 !docker/**
 

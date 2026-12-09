@@ -1,0 +1,72 @@
+# Render.com Blueprint Specification (Converted from docker-compose.yml)
+# Free Tier Deployment: Render Web Service (Docker) + TiDB Cloud Serverless MySQL
+# Docs: https://render.com/docs/blueprint-spec
+
+services:
+  - type: web
+    name: iu-alumni-platform
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: PYTHONUNBUFFERED
+        value: "1"
+      - key: APP_NAME
+        value: "İstanbul Üniversitesi Mezunlar Platformu"
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: "false"
+      - key: APP_URL
+        value: https://iu-alumni-platform.onrender.com
+      - key: APP_KEY
+        generateValue: true
+      - key: SESSION_SECRET
+        generateValue: true
+
+      # Outbound Cloud Database: TiDB Cloud Serverless MySQL (Free Tier)
+      - key: DB_CONNECTION
+        value: mysql
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        value: "4000"
+      - key: DB_DATABASE
+        value: alumni_db
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_SSL
+        value: "true"
+
+      # Outbound Mailing Service: Mailtrap Sandbox SMTP
+      - key: MAIL_MAILER
+        value: smtp
+      - key: MAIL_HOST
+        value: sandbox.smtp.mailtrap.io
+      - key: MAIL_PORT
+        value: "587"
+      - key: MAIL_USERNAME
+        sync: false
+      - key: MAIL_PASSWORD
+        sync: false
+      - key: MAIL_ENCRYPTION
+        value: tls
+      - key: MAIL_FROM_ADDRESS
+        value: noreply@alumni.istanbul.edu.tr
+      - key: MAIL_FROM_NAME
+        value: "İstanbul Üniversitesi Mezunlar Platformu"
+
+      # Outbound Media Storage Service: Cloudinary CDN (Free Tier)
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: CLOUDINARY_FOLDER
+        value: iu_alumni
